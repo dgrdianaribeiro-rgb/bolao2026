@@ -1,6 +1,6 @@
 # Votação do bolão 2026
 
-Site em que 22 pessoas votam em 9 números de 1 a 60. Os mais votados formam 8 jogos da Mega da Virada.
+Site em que 23 pessoas votam em 9 números de 1 a 60. Os mais votados formam 8 jogos da Mega da Virada.
 
 - `public/index.html`: o site inteiro (visual, globo animado e telas).
 - `api/bolao.js`: guarda votos, pagamentos e configuração num arquivo privado do Vercel Blob.

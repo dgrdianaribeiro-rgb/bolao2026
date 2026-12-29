@@ -1,7 +1,7 @@
 import { get, head, put, BlobPreconditionFailedError } from '@vercel/blob';
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 
-const PESSOAS = ['mylla', 'rogeanne', 'fabiola', 'carlla', 'suzana', 'wellington', 'cris', 'daniel', 'camila', 'auriany', 'milena', 'leonardo', 'eduardo', 'kelly', 'daiane', 'isabelle', 'jackson', 'jamille', 'natalia', 'paula', 'luiz-henrique', 'diana'];
+const PESSOAS = ['mylla', 'rogeanne', 'fabiola', 'carlla', 'suzana', 'wellington', 'cris', 'daniel', 'camila', 'auriany', 'milena', 'leonardo', 'eduardo', 'kelly', 'daiane', 'isabelle', 'jackson', 'jamille', 'natalia', 'paula', 'luiz-henrique', 'diana', 'ruthy'];
 const ARQUIVO = 'bolao.json';
 const VAZIO = { n: 0, votos: {}, pagos: {}, cfg: { valor: 25, fechado: false }, adm: null };
 
@@ -102,12 +102,12 @@ export async function POST(req) {
       }
       if (b.a === 'apagar') { aberta(); const id = pessoa(b.id); dono(id); delete d.votos[id]; return {}; }
       if (b.a === 'lote') {
-        soAdm(); aberta(); if (!Array.isArray(b.votos) || b.votos.length > 22) throw new Erro(400, 'Lista de votos inválida.');
+        soAdm(); aberta(); if (!Array.isArray(b.votos) || b.votos.length > PESSOAS.length) throw new Erro(400, 'Lista de votos inválida.');
         for (const v of b.votos) { const id = pessoa(v?.id); d.votos[id] = { nums: numeros(v.nums), chave: d.votos[id]?.chave || null }; }
         return {};
       }
       if (b.a === 'pago') { soAdm(); const id = pessoa(b.id); if (b.pago === true) d.pagos[id] = true; else delete d.pagos[id]; return {}; }
-      if (b.a === 'pagos') { soAdm(); if (!Array.isArray(b.ids) || b.ids.length > 22) throw new Erro(400, 'Lista inválida.'); for (const id of b.ids) d.pagos[pessoa(id)] = true; return {}; }
+      if (b.a === 'pagos') { soAdm(); if (!Array.isArray(b.ids) || b.ids.length > PESSOAS.length) throw new Erro(400, 'Lista inválida.'); for (const id of b.ids) d.pagos[pessoa(id)] = true; return {}; }
       if (b.a === 'cfg') {
         soAdm(); const valor = Number(b.valor); if (!(valor > 0 && valor <= 10000)) throw new Erro(400, 'Valor inválido.');
         d.cfg = { valor: Math.round(valor * 100) / 100, fechado: b.fechado === true }; return {};
