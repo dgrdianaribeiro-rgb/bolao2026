@@ -94,6 +94,7 @@ export async function POST(req) {
         return {};
       }
       if (b.a === 'pago') { soAdm(); const id = pessoa(b.id); if (b.pago === true) d.pagos[id] = true; else delete d.pagos[id]; return {}; }
+      if (b.a === 'pagos') { soAdm(); if (!Array.isArray(b.ids) || b.ids.length > 22) throw new Erro(400, 'Lista inválida.'); for (const id of b.ids) d.pagos[pessoa(id)] = true; return {}; }
       if (b.a === 'cfg') {
         soAdm(); const valor = Number(b.valor); if (!(valor > 0 && valor <= 10000)) throw new Erro(400, 'Valor inválido.');
         d.cfg = { valor: Math.round(valor * 100) / 100, fechado: b.fechado === true }; return {};
