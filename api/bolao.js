@@ -11,6 +11,13 @@ class Erro extends Error {
 const sha = (t) => createHash('sha256').update(String(t)).digest('hex');
 const iguais = (a, b) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 
+// Diz o motivo de uma falha do armazenamento sem expor nada sensível
+function motivo(e) {
+  if (!process.env.BLOB_STORE_ID && !process.env.BLOB_READ_WRITE_TOKEN) return ['sem-armazenamento', 'Falta conectar o Blob a este projeto na Vercel.'];
+  if (/access/i.test(e?.message || '') && /public|private/i.test(e?.message || '')) return ['armazenamento-publico', 'O Blob precisa ser criado com acesso Private.'];
+  return [e?.name || 'erro', 'O armazenamento dos votos não respondeu. Tente de novo em instantes.'];
+}
+
 async function ler() {
   const r = await get(ARQUIVO, { access: 'private', useCache: false });
   if (!r || r.statusCode !== 200) return { dados: structuredClone(VAZIO), etag: null };
@@ -58,7 +65,8 @@ export async function GET() {
     return json(publico((await ler()).dados), 200, 'public, max-age=0, s-maxage=10, stale-while-revalidate=30');
   } catch (e) {
     console.error(e);
-    return json({ erro: 'Não consegui ler os votos.' }, 500);
+    const [codigo, erro] = motivo(e);
+    return json({ erro, codigo }, 500);
   }
 }
 
@@ -115,6 +123,7 @@ export async function POST(req) {
   } catch (e) {
     if (e instanceof Erro) return json({ erro: e.message }, e.status);
     console.error(e);
-    return json({ erro: 'Não salvou. Tente de novo.' }, 500);
+    const [codigo, erro] = motivo(e);
+    return json({ erro: 'Não salvou. ' + erro, codigo }, 500);
   }
 }

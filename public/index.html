@@ -3,7 +3,7 @@
 <title>Votação do bolão</title>
 <meta name="modo" content="site"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#ff7d9c">
 <meta name="description" content="Escolha 9 números de 1 a 60. Os mais votados viram os nossos jogos.">
-<meta property="og:title" content="Votação do bolão"><meta property="og:description" content="Toque no seu nome e escolha 9 números de 1 a 60. Os mais votados viram os nossos jogos."><meta property="og:image" content="https://bolao2026.vercel.app/capa.png"><meta property="og:type" content="website">
+<meta property="og:title" content="Votação do bolão"><meta property="og:description" content="Toque no seu nome e escolha 9 números de 1 a 60. Os mais votados viram os nossos jogos."><meta property="og:image" content="https://bolao2026-eight-sage.vercel.app/capa.png"><meta property="og:type" content="website">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/icone-180.png"><link rel="manifest" href="/manifest.webmanifest"><meta name="apple-mobile-web-app-title" content="Bolão">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
 <style>
@@ -127,7 +127,7 @@ function pinta(){
   const n=Math.max(0,ABAS.indexOf(location.hash.slice(1))),nv=GENTE.filter(g=>votos[g.id]).length,F=!!cfg.fechado,{c,r}=apura(),nome=id=>GENTE.find(g=>g.id===id)?.n;
   ABAS.forEach((a,i)=>{$('s-'+a).hidden=i!==n;const l=document.querySelectorAll('nav a')[i];i===n?l.setAttribute('aria-current','page'):l.removeAttribute('aria-current')});$('heroi').hidden=n>1;$('heroi').classList.toggle('g',n===1);
   const k=c.join();if(k!==chave){chave=k;medidas(c)}if(n!==abaN)troca(n);
-  txt('tit',erro?'Sem conexão':!pronto?'Carregando…':n===1?(nv?'Quanto mais votos, maior a bola':'O globo espera os votos'):F?'Votação encerrada':nv===22?'Todos votaram!':`${nv} de 22 votaram`);
+  txt('tit',erro?'Ainda não dá para votar':!pronto?'Carregando…':n===1?(nv?'Quanto mais votos, maior a bola':'O globo espera os votos'):F?'Votação encerrada':nv===22?'Todos votaram!':`${nv} de 22 votaram`);
   txt('sub',erro||(n===1?'Toque numa bola para ver quem votou nela.':F?'Os jogos estão prontos na aba Jogos.':nv===22?(adm?'Já pode encerrar na aba Jogos.':'Veja a prévia na aba Jogos.'):SITE&&!adm?'Toque no seu nome para votar.':'Toque no nome para registrar o voto.'));
   GENTE.forEach((g,i)=>{const v=!!votos[g.id],e=$('g-'+g.id);$('ticks').children[i].className=v?'v':'';e.className=v?'v':'';e.disabled=F||!pronto;e.setAttribute('aria-label',`${g.n}, ${v?'já votou':'falta votar'}`)});$('abreCola').disabled=$('convite').disabled=F||!pronto;
   document.body.classList.toggle('adm',adm);$('pe').hidden=!SITE||!pronto;txt('abreOrg',adm?'Sair da área da organizadora':'Área da organizadora');txt('ot',temSenha?'Área da organizadora':'Crie sua senha');txt('op',temSenha?'Com a senha, você marca pagamentos, corrige votos e encerra a votação.':'Só quem tiver esta senha marca pagamentos, corrige votos e encerra a votação. Use pelo menos 8 caracteres e guarde bem: não dá para recuperar.');txt('entra',temSenha?'Entrar':'Criar senha');folha('org',org);
@@ -177,7 +177,7 @@ function liga(){
 
 async function inicio(d){
   if(!d?.ui)try{d={ui:JSON.parse(localStorage.getItem('votacao-ui'))}}catch{}if(d?.ui)ui={...ui,...d.ui};monta();['cedula','cola','final','org'].forEach(i=>$(i).inert=true);$('txt').value=ui.txt;liga();pinta();
-  if(SITE){const busca=async()=>{if(document.hidden)return;try{const r=await fetch('/api/bolao');if(!r.ok)throw 0;aplica(await r.json())}catch{if(!pronto){erro='Verifique a internet. Vou tentar de novo sozinho.';pinta()}}};await busca();if(sess)chama({a:'oi'}).then(()=>{adm=true;pinta()}).catch(()=>{});setInterval(busca,10000);document.addEventListener('visibilitychange',busca);return}
+  if(SITE){const busca=async()=>{if(document.hidden)return;try{const r=await fetch('/api/bolao'),j=await r.json().catch(()=>({}));if(!r.ok)throw{msg:j.erro||'O site está com um problema. Vou tentar de novo sozinho.'};aplica(j)}catch(e){if(!pronto){erro=e?.msg||'Verifique a internet. Vou tentar de novo sozinho.';pinta()}}};await busca();if(sess)chama({a:'oi'}).then(()=>{adm=true;pinta()}).catch(()=>{});setInterval(busca,10000);document.addEventListener('visibilitychange',busca);return}
   const falha=m=>{pronto=false;erro=m;pinta()},t=setTimeout(()=>{if(!pronto)falha('Os votos estão demorando a carregar. Verifique a internet.')},10000);
   db=await window.claude?.use?.('db')||null;if(!db){clearTimeout(t);return falha('Entre com sua conta Claude para ver e registrar votos.')}
   let fora=[];escuta=()=>{fora.forEach(u=>u?.());const veio=new Set,ok=(k,s)=>{if(!s.metadata.fromCache)veio.add(k);if(veio.size===3){pronto=true;erro='';clearTimeout(t)}pinta()},er=()=>{clearTimeout(t);falha('A conexão caiu. Feche e abra o aplicativo.')};fora=[
