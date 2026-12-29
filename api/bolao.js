@@ -1,4 +1,4 @@
-import { get, put, BlobPreconditionFailedError } from '@vercel/blob';
+import { get, head, put, BlobPreconditionFailedError } from '@vercel/blob';
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 
 const PESSOAS = ['mylla', 'rogeanne', 'fabiola', 'carlla', 'suzana', 'wellington', 'cris', 'daniel', 'camila', 'auriany', 'milena', 'leonardo', 'eduardo', 'kelly', 'daiane', 'isabelle', 'jackson', 'jamille', 'natalia', 'paula', 'luiz-henrique', 'diana'];
@@ -18,15 +18,19 @@ function motivo(e) {
   return [e?.name || 'erro', 'O armazenamento dos votos não respondeu. Tente de novo em instantes.'];
 }
 
+// Respostas compactadas chegam com a etiqueta marcada como fraca (W/"..."), que o Blob não aceita
+// ao gravar. Por isso pedimos o arquivo sem compactação e limpamos a marca, se ainda vier.
+const etiqueta = (e) => String(e || '').replace(/^W\//, '');
+
 async function ler() {
-  const r = await get(ARQUIVO, { access: 'private', useCache: false });
+  const r = await get(ARQUIVO, { access: 'private', useCache: false, headers: { 'accept-encoding': 'identity' } });
   if (!r || r.statusCode !== 200) return { dados: structuredClone(VAZIO), etag: null };
-  return { dados: await new Response(r.stream).json(), etag: r.blob.etag };
+  return { dados: await new Response(r.stream).json(), etag: etiqueta(r.blob.etag) };
 }
 
 // Grava só se ninguém mudou o arquivo no meio do caminho; se mudou, lê de novo e refaz
-async function mudar(fn) {
-  for (let i = 0; i < 8; i++) {
+async function tentar(fn) {
+  for (let i = 0; i < 12; i++) {
     const { dados, etag } = await ler();
     const extra = await fn(dados);
     if (extra?.semGravar) return { dados, extra };
@@ -40,10 +44,19 @@ async function mudar(fn) {
     } catch (e) {
       const conflito = e instanceof BlobPreconditionFailedError || (!etag && /already exists/i.test(e.message));
       if (!conflito) throw e;
-      await new Promise((ok) => setTimeout(ok, 60 + Math.random() * 200 * (i + 1)));
+      if (i > 1) console.warn('conflito', i, etag, (await head(ARQUIVO).catch(() => null))?.etag);
+      await new Promise((ok) => setTimeout(ok, 50 + Math.random() * 150 * (i + 1)));
     }
   }
-  throw new Erro(503, 'Muita gente votando ao mesmo tempo. Tente de novo.');
+  throw new Erro(503, 'Não consegui salvar agora. Espere um instante e tente de novo.');
+}
+
+// Dentro do mesmo servidor, uma gravação espera a outra terminar
+let fila = Promise.resolve();
+function mudar(fn) {
+  const vez = fila.then(() => tentar(fn));
+  fila = vez.catch(() => {});
+  return vez;
 }
 
 // O que o site pode ver: nunca inclui a senha, as sessões nem as chaves dos votos
