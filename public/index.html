@@ -68,7 +68,10 @@ let sess=SITE?le('bolao-sessao',''):'',minhas=SITE?le('bolao-chaves',{}):{},adm=
 const html=(i,h)=>{const e=$(i);if(e._h!==h){e._h=h;e.innerHTML=h}},txt=(i,t)=>{if($(i).textContent!==t)$(i).textContent=t},re=(e,c)=>{e.classList.remove(c);void e.offsetWidth;e.classList.add(c)};
 const toast=m=>{$('toast').textContent=m;$('toast').classList.add('ab');clearTimeout(tt);tt=setTimeout(()=>$('toast').classList.remove('ab'),2800)};
 const copia=async(t,m)=>{try{await navigator.clipboard.writeText(t);toast(m)}catch{toast('Não deu para copiar neste navegador')}};
-const salvar=async(f,m)=>{if(!SITE&&!db)return toast('Sem conexão com os votos. Abra com sua conta Claude.');try{await f();if(m)toast(m);return true}catch(e){toast(e?.msg?e.msg:e?.code==='invalid_argument'?'Você só tem permissão para ver.':'Não salvou. Tente de novo.')}};
+// Se a conexão oscilar, tenta de novo sozinho antes de avisar
+const tenta=async f=>{for(let i=0;;i++)try{return await f()}catch(e){if(SITE||i>2||!/^(unavailable|revoked|not_granted|resource_exhausted|queue_overflow)$/.test(e?.code))throw e;await new Promise(r=>setTimeout(r,700*(i+1)));db=await window.claude?.use?.('db')||db;escuta()}};
+let escuta=()=>{};
+const salvar=async(f,m)=>{if(!SITE&&!db)return toast('Sem conexão com os votos. Abra com sua conta Claude.');try{await tenta(f);if(m)toast(m);return true}catch(e){toast(e?.msg?e.msg:e?.code==='invalid_argument'?'Sua conta não tem permissão para mudar isto.':/revoked|not_granted/.test(e?.code)?'A conexão caiu. Feche e abra o aplicativo.':`Não salvou${e?.code?` (${e.code})`:''}. Tente de novo.`)}};
 
 function aplica(e){if(!e||e.n<versao)return;versao=e.n;votos={};for(const g of GENTE){const v=limpa(e.votos[g.id]);if(v.length===QTD)votos[g.id]=v}pagos=e.pagos;cfg=e.cfg;temSenha=e.temSenha;pronto=true;erro='';pinta()}
 async function chama(b){const r=await fetch('/api/bolao',{method:'POST',headers:{'content-type':'application/json',...(sess?{authorization:'Bearer '+sess}:{})},body:JSON.stringify(b)}),j=await r.json().catch(()=>({}));if(r.status===401&&b.a!=='senha'){sess='';adm=false;poeLocal('bolao-sessao','');pinta()}if(!r.ok)throw{msg:j.erro||'Não salvou. Tente de novo.'};aplica(j.estado);return j}
@@ -177,9 +180,9 @@ async function inicio(d){
   if(SITE){const busca=async()=>{if(document.hidden)return;try{const r=await fetch('/api/bolao');if(!r.ok)throw 0;aplica(await r.json())}catch{if(!pronto){erro='Verifique a internet. Vou tentar de novo sozinho.';pinta()}}};await busca();if(sess)chama({a:'oi'}).then(()=>{adm=true;pinta()}).catch(()=>{});setInterval(busca,10000);document.addEventListener('visibilitychange',busca);return}
   const falha=m=>{pronto=false;erro=m;pinta()},t=setTimeout(()=>{if(!pronto)falha('Os votos estão demorando a carregar. Verifique a internet.')},10000);
   db=await window.claude?.use?.('db')||null;if(!db){clearTimeout(t);return falha('Entre com sua conta Claude para ver e registrar votos.')}
-  const veio=new Set,ok=(k,s)=>{if(!s.metadata.fromCache)veio.add(k);if(veio.size===3){pronto=true;erro='';clearTimeout(t)}pinta()},er=()=>{clearTimeout(t);falha('A conexão caiu. Feche e abra o aplicativo.')};
-  db.collection('votos').onSnapshot(s=>{votos={};s.docs.forEach(d=>{const v=limpa(d.data()?.nums);if(v.length===QTD)votos[d.id]=v});ok('v',s)},er);
-  db.collection('pagos').onSnapshot(s=>{pagos={};s.docs.forEach(d=>{if(d.data()?.pago===true)pagos[d.id]=true});ok('p',s)},er);
-  db.doc('config/bolao').onSnapshot(s=>{cfg=s.data()||{};ok('c',s)},er)}
+  let fora=[];escuta=()=>{fora.forEach(u=>u?.());const veio=new Set,ok=(k,s)=>{if(!s.metadata.fromCache)veio.add(k);if(veio.size===3){pronto=true;erro='';clearTimeout(t)}pinta()},er=()=>{clearTimeout(t);falha('A conexão caiu. Feche e abra o aplicativo.')};fora=[
+    db.collection('votos').onSnapshot(s=>{votos={};s.docs.forEach(d=>{const v=limpa(d.data()?.nums);if(v.length===QTD)votos[d.id]=v});ok('v',s)},er),
+    db.collection('pagos').onSnapshot(s=>{pagos={};s.docs.forEach(d=>{if(d.data()?.pago===true)pagos[d.id]=true});ok('p',s)},er),
+    db.doc('config/bolao').onSnapshot(s=>{cfg=s.data()||{};ok('c',s)},er)]};escuta()}
 const hot=window.claude?.hot;hot?.snapshot?.(()=>({ui}));hot?.ready?hot.ready(inicio):inicio(hot?.data);
 }</script></body></html>
